@@ -334,6 +334,13 @@
       htmx.trigger('#todo-list', 'refreshTasks');
     }
 
+    // The server renumbers task IDs after a delete, so reload the whole list
+    // (and the groups, in case the last task of one was deleted).
+    async function refreshAfterDelete() {
+      await loadGroupFilterOptions();
+      htmx.trigger('#todo-list', 'refreshTasks');
+    }
+
     function saveToken() {
       const input = document.getElementById('token-input');
       if (input.value.trim()) {

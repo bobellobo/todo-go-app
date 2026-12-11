@@ -71,6 +71,10 @@ func TestRenderItemHasClickableCompletionCheckbox(t *testing.T) {
 				!strings.Contains(body, test.label) {
 				t.Fatalf("rendered item is missing the toggle checkbox behavior: %s", body)
 			}
+			if !strings.Contains(body, `hx-delete="/web/todos/3"`) ||
+				!strings.Contains(body, `refreshAfterDelete()`) {
+				t.Fatalf("delete button does not refresh the task list: %s", body)
+			}
 			if strings.Contains(body, "checked") != test.isChecked {
 				t.Fatalf("checkbox checked state does not match done=%t: %s", test.done, body)
 			}

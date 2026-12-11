@@ -17,8 +17,8 @@
   </div>
   <div class="task-actions">
     <button hx-delete="/web/todos/{{ .ID }}"
-            hx-target="#todo-{{ .ID }}"
-            hx-swap="delete"
+            hx-swap="none"
+            hx-on::after-request="if (event.detail.successful) refreshAfterDelete()"
             class="delete-button"
             aria-label="Delete {{ .Title }}">Delete</button>
   </div>
