@@ -61,8 +61,12 @@ func main() {
 	web.RegisterStaticRoutes(mux)
 	mux.Handle("/", requireBearerToken(apiToken, protectedMux))
 
-	fmt.Println("Server running on :8081")
-	log.Fatal(http.ListenAndServe(":8081", mux))
+	addr := os.Getenv("TODO_LISTEN_ADDR")
+	if addr == "" {
+		addr = "127.0.0.1:8081"
+	}
+	fmt.Println("Server running on " + addr)
+	log.Fatal(http.ListenAndServe(addr, mux))
 }
 
 func requireBearerToken(expected string, next http.Handler) http.Handler {

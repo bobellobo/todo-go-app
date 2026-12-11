@@ -121,7 +121,9 @@ sudo systemctl enable --now todo-server
 sudo systemctl status todo-server
 ```
 
-The server currently binds to `:8081`. For public access, put it behind a
+The server binds to `127.0.0.1:8081` by default, so only the local machine can
+reach it. Set `TODO_LISTEN_ADDR` to change it, for example
+`TODO_LISTEN_ADDR=0.0.0.0:8081` to listen on every interface. For public access, put it behind a
 reverse proxy with HTTPS and expose only the proxy port (normally `443`).
 Do not expose the SQLite database file or run the process as `root`. Configure
 firewall rules so port `8081` is reachable only from the reverse proxy or trusted

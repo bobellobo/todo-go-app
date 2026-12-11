@@ -4,3 +4,5 @@ taskctl
 taskctl.exe
 Launch-TodoTUI.ps1
 taskctl.exe.backup
+todo-server
+todo-server.bak
