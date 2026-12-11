@@ -1,16 +1,31 @@
-# 🚀 taskctl and Todo REST API
+# 🚀 taskctl & Task Lit: a self-hosted task manager in Go
 
-A modular, high-performance Task Management system written in Go. Includes a native **REST API server**, a powerful **Cobra CLI**, and a terminal-native interactive **TUI (Terminal User Interface)** built with Charm's [Bubble Tea](https://github.com/charmbracelet/bubbletea).
+A small, self-hosted task manager written in Go. One server process stores tasks in
+SQLite and exposes them three ways:
+
+- a **REST API** (standard library `net/http`, bearer-token protected),
+- a **web UI** built with [htmx](https://htmx.org/), installable as a **PWA** on desktop and mobile,
+- a **CLI and terminal UI** (`taskctl`) powered by [Cobra](https://github.com/spf13/cobra) and Charm's [Bubble Tea](https://github.com/charmbracelet/bubbletea).
+
+It runs on a VPS behind Caddy, so the same task list is available from the
+browser, a phone and the terminal.
+
+<p>
+  <img src="docs/screenshots/web-filtered-tasks.png" alt="Web UI showing tasks filtered by the work group" width="49%">
+  <img src="docs/screenshots/tui-all-tasks.png" alt="taskctl TUI listing all tasks" width="49%">
+</p>
 
 ---
 
 ## ✨ Features
 
-- **RESTful API backend**: Fast standard-library (`net/http`) server support matching endpoints, routing, and wildcards.
-- **Dynamic task ID remapping**: Automatically re-indexes task IDs (`1..N`) upon deletion.
-- **Group support**: Organize tasks into categories (e.g. `devops`, `personal`) and filter views.
-- **Command Line Interface (CLI)**: Full subcommand suite powered by Cobra (`list`, `add`, `done`, `delete`, `group`).
-- **Terminal User Interface (TUI)**: Rich, interactive terminal view with status toggles, group submenus, and keyboard navigation.
+- **REST API backend**: standard-library routing (method + wildcard patterns), SQLite persistence.
+- **Bearer-token authentication**: every task endpoint requires `Authorization: Bearer <token>`, checked in constant time.
+- **Web UI / PWA**: add, toggle, delete and filter tasks from the browser; installable thanks to a web manifest and service worker. All assets are embedded in the server binary.
+- **Groups**: organize tasks into categories (e.g. `work`, `perso`, `devops`) and filter any view by group.
+- **Dynamic task ID remapping**: task IDs are re-indexed (`1..N`) after a deletion.
+- **CLI**: full Cobra subcommand suite (`list`, `add`, `done`, `delete`, `group`, `tui`).
+- **TUI**: full-screen interactive terminal view with keyboard navigation, inline task creation and a group filter menu.
 
 ---
 
@@ -19,8 +34,9 @@ A modular, high-performance Task Management system written in Go. Includes a nat
 ```text
 .
 ├── cmd/
-│   ├── server/             # REST API server entrypoint
-│   │   └── main.go
+│   ├── server/             # REST API + web UI server entrypoint
+│   │   ├── main.go
+│   │   └── main_test.go
 │   └── taskctl/            # CLI / TUI application entrypoint
 │       └── main.go
 ├── internal/
@@ -36,13 +52,17 @@ A modular, high-performance Task Management system written in Go. Includes a nat
 │   │   └── tui.go
 │   ├── task/               # Shared task models
 │   │   └── task.go
-│   └── ui/                 # Bubble Tea TUI components and styling
-│       ├── model.go
-│       ├── update.go
-│       └── view.go
+│   ├── ui/                 # Bubble Tea TUI components and styling
+│   │   ├── model.go
+│   │   ├── update.go
+│   │   └── view.go
+│   └── web/                # Embedded web UI (htmx templates, PWA manifest, service worker, icons)
+│       ├── web.go
+│       ├── templates/
+│       └── static/
+├── docs/screenshots/       # README screenshots
 ├── go.mod
 └── README.md
-
 ```
 
 ## 🛠️ Prerequisites
@@ -56,7 +76,7 @@ A modular, high-performance Task Management system written in Go. Includes a nat
 ```bash
 # Clone repository
 git clone https://github.com/bobellobo/todo-go-app.git
-cd go-app
+cd todo-go-app
 
 # Download dependencies
 go mod download
@@ -200,6 +220,37 @@ curl -H "Authorization: Bearer replace-with-a-long-random-token" \
   http://127.0.0.1:8081/groups
 ```
 
+## 🌍 Web UI
+
+The server also serves the web interface at `/` (e.g. `https://api.example.com/`).
+The page itself is public, but every task request it makes goes through the same
+bearer-token check as the API.
+
+On first visit, paste the value of `TODO_API_TOKEN` into the **connect to your task
+server** box. The token is stored in the browser's `localStorage` and only sent with
+task requests:
+
+<p>
+  <img src="docs/screenshots/web-connect-token.png" alt="Web UI asking for the server access token" width="700">
+</p>
+
+Add a task with an optional group:
+
+<p>
+  <img src="docs/screenshots/web-add-task.png" alt="Web UI add-task form with a task title and the work group" width="700">
+</p>
+
+Use the **group** selector to filter the list, click the checkbox to toggle a task,
+and **Delete** to remove it:
+
+<p>
+  <img src="docs/screenshots/web-filtered-tasks.png" alt="Web UI task list filtered on the work group" width="700">
+</p>
+
+The site ships a web manifest and a service worker, so it can be installed as an
+app from the browser menu ("Install app" / "Add to Home screen"). Installation
+requires HTTPS, which the Caddy setup above provides.
+
 ## 🖥️ Build and use the CLI (`taskctl`)
 
 Build the CLI from the repository root:
@@ -293,7 +344,7 @@ The TUI uses the same API URL configuration as the CLI. After setting
 ./taskctl tui
 ```
 
-### Keyboards shortcuts in TUI 
+### Keyboard shortcuts in TUI
 
 - `j` / `k` or `↑` / `↓`: Navigate tasks up/down
 - `Space` or `Enter`: Toggle task completion status (`[ ]` ↔ `[✓]`)
@@ -305,15 +356,22 @@ The TUI uses the same API URL configuration as the CLI. After setting
 
 ### TUI preview
 
-The interface is a full-screen Bubble Tea application with colored task states,
-group badges, an add-task input, and an interactive group filter:
+Task list across all groups:
 
 <p>
-  <img src="docs/tui-normal.svg" alt="taskctl TUI task list" width="800">
+  <img src="docs/screenshots/tui-all-tasks.png" alt="taskctl TUI listing all tasks with their groups" width="800">
 </p>
+
+Adding a task inline with `a`, using `-g` to set its group:
+
 <p>
-  <img src="docs/tui-add-task.svg" alt="taskctl TUI add-task mode" width="800">
-  <img src="docs/tui-groups.svg" alt="taskctl TUI group filter menu" width="800">
+  <img src="docs/screenshots/tui-new-task.png" alt="taskctl TUI new-task input with a -g devops group flag" width="600">
+</p>
+
+Group filter menu opened with `g`:
+
+<p>
+  <img src="docs/screenshots/tui-select-filter-group.png" alt="taskctl TUI group filter menu" width="600">
 </p>
 
 ## REST API Reference
@@ -326,10 +384,15 @@ group badges, an add-task input, and an interactive group filter:
 | `DELETE` | `/tasks/{id}` | Delete task by ID and re-index remaining IDs |
 | `GET` | `/groups` | Retrieve active groups and task counts |
 
+All routes above require `Authorization: Bearer <TODO_API_TOKEN>`. The web UI uses
+an equivalent set of routes under `/web/` (`/web/todos`, `/web/groups`) that return
+HTML fragments for htmx instead of JSON; they are protected by the same token.
+
 
 ```bash
 # Example curl request
 curl -X POST http://localhost:8081/tasks \
+  -H "Authorization: Bearer replace-with-a-long-random-token" \
   -H "Content-Type: application/json" \
   -d '{"title":"Configure firewall", "group":"devops"}'
 ```
